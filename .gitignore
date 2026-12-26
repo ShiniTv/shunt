@@ -1,5 +1,6 @@
 /target
 /target-probe
+/dist
 /android-server/build
 *.class
 *.pdb
