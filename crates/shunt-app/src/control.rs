@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use veloz_adb::AdbClient;
+use shunt_adb::AdbClient;
 
 pub const CONTROL_LOCAL_PORT: u16 = 27183;
 

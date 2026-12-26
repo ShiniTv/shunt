@@ -27,6 +27,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "shunt-adb"
+version = "0.1.0"
+
+[[package]]
+name = "shunt-app"
+version = "0.1.0"
+dependencies = [
+ "qrcode",
+ "shunt-adb",
+ "shunt-core",
+ "shunt-decode",
+ "shunt-input",
+ "shunt-render",
+ "shunt-ui",
+ "windows",
+]
+
+[[package]]
+name = "shunt-core"
+version = "0.1.0"
+
+[[package]]
+name = "shunt-decode"
+version = "0.1.0"
+dependencies = [
+ "shunt-core",
+ "windows",
+]
+
+[[package]]
+name = "shunt-input"
+version = "0.1.0"
+
+[[package]]
+name = "shunt-net"
+version = "0.1.0"
+
+[[package]]
+name = "shunt-render"
+version = "0.1.0"
+dependencies = [
+ "shunt-core",
+ "windows",
+]
+
+[[package]]
+name = "shunt-ui"
+version = "0.1.0"
+dependencies = [
+ "shunt-core",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -42,59 +95,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "veloz-adb"
-version = "0.1.0"
-
-[[package]]
-name = "veloz-app"
-version = "0.1.0"
-dependencies = [
- "qrcode",
- "veloz-adb",
- "veloz-core",
- "veloz-decode",
- "veloz-input",
- "veloz-render",
- "veloz-ui",
- "windows",
-]
-
-[[package]]
-name = "veloz-core"
-version = "0.1.0"
-
-[[package]]
-name = "veloz-decode"
-version = "0.1.0"
-dependencies = [
- "veloz-core",
- "windows",
-]
-
-[[package]]
-name = "veloz-input"
-version = "0.1.0"
-
-[[package]]
-name = "veloz-net"
-version = "0.1.0"
-
-[[package]]
-name = "veloz-render"
-version = "0.1.0"
-dependencies = [
- "veloz-core",
- "windows",
-]
-
-[[package]]
-name = "veloz-ui"
-version = "0.1.0"
-dependencies = [
- "veloz-core",
-]
 
 [[package]]
 name = "windows"

@@ -2,7 +2,7 @@
 
 pub mod d3d11;
 
-use veloz_core::AspectMode;
+use shunt_core::AspectMode;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewportRect {

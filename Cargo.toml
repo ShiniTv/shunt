@@ -1,14 +1,14 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/veloz-core",
-    "crates/veloz-adb",
-    "crates/veloz-net",
-    "crates/veloz-decode",
-    "crates/veloz-render",
-    "crates/veloz-input",
-    "crates/veloz-ui",
-    "crates/veloz-app",
+    "crates/shunt-core",
+    "crates/shunt-adb",
+    "crates/shunt-net",
+    "crates/shunt-decode",
+    "crates/shunt-render",
+    "crates/shunt-input",
+    "crates/shunt-ui",
+    "crates/shunt-app",
 ]
 
 [workspace.package]
@@ -17,12 +17,12 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-veloz-core = { path = "crates/veloz-core" }
-veloz-adb = { path = "crates/veloz-adb" }
-veloz-decode = { path = "crates/veloz-decode" }
-veloz-render = { path = "crates/veloz-render" }
-veloz-input = { path = "crates/veloz-input" }
-veloz-ui = { path = "crates/veloz-ui" }
+shunt-core = { path = "crates/shunt-core" }
+shunt-adb = { path = "crates/shunt-adb" }
+shunt-decode = { path = "crates/shunt-decode" }
+shunt-render = { path = "crates/shunt-render" }
+shunt-input = { path = "crates/shunt-input" }
+shunt-ui = { path = "crates/shunt-ui" }
 qrcode = { version = "0.15", default-features = false }
 windows = { version = "0.61", features = [
     "Win32_Foundation",

@@ -13,9 +13,9 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use qrcode::{Color, QrCode};
-use veloz_adb::{AdbClient, QrPairingPayload, extract_ip, load_last_ip, save_last_ip};
-use veloz_ui::StreamingService;
-use veloz_ui::launcher::launch_streaming_service;
+use shunt_adb::{AdbClient, QrPairingPayload, extract_ip, load_last_ip, save_last_ip};
+use shunt_ui::StreamingService;
+use shunt_ui::launcher::launch_streaming_service;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWA_BORDER_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,

@@ -1,8 +1,8 @@
 [package]
-name = "veloz-ui"
+name = "shunt-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-veloz-core.workspace = true
+shunt-core.workspace = true

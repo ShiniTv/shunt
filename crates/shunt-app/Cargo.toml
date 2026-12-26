@@ -1,0 +1,19 @@
+[package]
+name = "shunt-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "shunt"
+path = "src/main.rs"
+
+[dependencies]
+shunt-core.workspace = true
+shunt-adb.workspace = true
+shunt-decode.workspace = true
+shunt-render.workspace = true
+shunt-input.workspace = true
+shunt-ui.workspace = true
+qrcode.workspace = true
+windows.workspace = true

@@ -1,7 +1,9 @@
 [package]
-name = "veloz-net"
+name = "shunt-decode"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+shunt-core.workspace = true
+windows.workspace = true

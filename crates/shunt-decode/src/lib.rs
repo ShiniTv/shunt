@@ -6,7 +6,7 @@ pub mod mf_h264;
 pub use annexb::{AnnexBSplitter, nal_unit_type};
 pub use mf_h264::{MfH264Decoder, Nv12Frame};
 
-use veloz_core::{BackendError, VideoCodec, VideoPacket};
+use shunt_core::{BackendError, VideoCodec, VideoPacket};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DecoderConfig {

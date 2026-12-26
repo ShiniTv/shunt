@@ -4,7 +4,7 @@
 
 pub mod launcher;
 
-use veloz_core::{AspectMode, ConnectionState};
+use shunt_core::{AspectMode, ConnectionState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StreamingService {

@@ -25,15 +25,15 @@ use panel::{
     ACTION_SCREEN_OFF_TOGGLE, ACTION_SCREENSHOT, ACTION_TOGGLE_FILL, ACTION_TOGGLE_KEYBOARD,
     ACTION_TOGGLE_TOPMOST, ACTION_VOL_DOWN, ACTION_VOL_UP, OptionsPanel, WM_VELOZ_PANEL_ACTION,
 };
-use veloz_adb::{AdbClient, extract_ip, load_last_ip, save_last_ip};
-use veloz_core::tokens;
-use veloz_core::{AspectMode, VelozConfig};
-use veloz_decode::{AnnexBSplitter, MfH264Decoder, Nv12Frame, nal_unit_type};
-use veloz_input::normalize_pointer;
-use veloz_render::compute_viewport;
-use veloz_render::d3d11::{D3d11Renderer, TouchCursorState, is_device_lost};
-use veloz_ui::launcher::{launch_streaming_service, parse_service_alias};
-use veloz_ui::{StreamingService, UiState};
+use shunt_adb::{AdbClient, extract_ip, load_last_ip, save_last_ip};
+use shunt_core::tokens;
+use shunt_core::{AspectMode, VelozConfig};
+use shunt_decode::{AnnexBSplitter, MfH264Decoder, Nv12Frame, nal_unit_type};
+use shunt_input::normalize_pointer;
+use shunt_render::compute_viewport;
+use shunt_render::d3d11::{D3d11Renderer, TouchCursorState, is_device_lost};
+use shunt_ui::launcher::{launch_streaming_service, parse_service_alias};
+use shunt_ui::{StreamingService, UiState};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWA_BORDER_COLOR,
@@ -128,7 +128,7 @@ fn main() {
 
     if let Some(pos) = args.iter().position(|a| a == "--hub") {
         let Some(name) = args.get(pos + 1) else {
-            eprintln!("Uso: veloz-app --hub <youtube|netflix|prime|disney>");
+            eprintln!("Uso: shunt-app --hub <youtube|netflix|prime|disney>");
             std::process::exit(1);
         };
         let Some(service) = parse_service_alias(name) else {

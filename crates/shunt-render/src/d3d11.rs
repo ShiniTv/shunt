@@ -3,8 +3,8 @@
 
 use std::ptr;
 
-use veloz_core::AspectMode;
-use veloz_core::tokens::Rgba;
+use shunt_core::AspectMode;
+use shunt_core::tokens::Rgba;
 use windows::Win32::Foundation::{E_FAIL, HMODULE, HWND};
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{
@@ -157,7 +157,7 @@ float4 ps_main(VSOut input) : SV_TARGET {
 }
 "#;
 
-/// Cursor overlay state passed from `veloz-app` each frame.
+/// Cursor overlay state passed from `shunt-app` each frame.
 #[derive(Clone, Copy, Debug)]
 pub struct TouchCursorState {
     pub enabled: bool,
