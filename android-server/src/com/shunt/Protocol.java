@@ -1,7 +1,7 @@
 package com.shunt;
 
 /**
- * Binary framing constants matching `crates/veloz-net/src/lib.rs` (14-byte header).
+ * Binary framing constants matching `crates/shunt-net/src/lib.rs` (14-byte header).
  */
 public final class Protocol {
     public static final int HEADER_SIZE = 14;

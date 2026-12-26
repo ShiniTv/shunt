@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Veloz — Live Android screen mirroring & control in a frameless D3D11 Linear window.
+//! Shunt — Live Android screen mirroring & control in a frameless D3D11 Linear window.
 
 mod audio;
 mod connect;
@@ -10,7 +10,7 @@ mod panel;
 use std::ffi::c_void;
 use std::io::Read;
 use std::mem::size_of;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -23,11 +23,11 @@ use panel::{
     ACTION_NOTIFICATIONS, ACTION_PASTE_CLIPBOARD, ACTION_PIN_WIFI_5555, ACTION_POWER,
     ACTION_QUICK_SETTINGS, ACTION_RECENTS, ACTION_SCALE_COMPACT, ACTION_SCALE_LARGE,
     ACTION_SCREEN_OFF_TOGGLE, ACTION_SCREENSHOT, ACTION_TOGGLE_FILL, ACTION_TOGGLE_KEYBOARD,
-    ACTION_TOGGLE_TOPMOST, ACTION_VOL_DOWN, ACTION_VOL_UP, OptionsPanel, WM_VELOZ_PANEL_ACTION,
+    ACTION_TOGGLE_TOPMOST, ACTION_VOL_DOWN, ACTION_VOL_UP, OptionsPanel, WM_SHUNT_PANEL_ACTION,
 };
 use shunt_adb::{AdbClient, extract_ip, load_last_ip, save_last_ip};
 use shunt_core::tokens;
-use shunt_core::{AspectMode, VelozConfig};
+use shunt_core::{AspectMode, ShuntConfig};
 use shunt_decode::{AnnexBSplitter, MfH264Decoder, Nv12Frame, nal_unit_type};
 use shunt_input::normalize_pointer;
 use shunt_render::compute_viewport;
@@ -119,7 +119,7 @@ enum SessionEnd {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let config = VelozConfig::default();
+    let config = ShuntConfig::default();
 
     if args.iter().any(|a| a == "--devices") {
         print_adb_devices();
@@ -166,7 +166,7 @@ fn main() {
                 continue;
             }
             Err(err) => {
-                eprintln!("Error iniciando Veloz: {err}");
+                eprintln!("Error iniciando Shunt: {err}");
                 std::process::exit(1);
             }
         }
@@ -265,26 +265,30 @@ fn resolve_target_device(connect_addr: Option<&str>) -> Option<(AdbClient, Strin
     }
 
     // Try auto-connecting via mDNS first, then fall back to remembered IP on fixed port :5555.
+    // Respect the Windows network trust boundary: skip wireless auto-connect on Public/Unknown networks.
     let mut devices = client.list_devices().unwrap_or_default();
     if !devices.iter().any(|d| d.is_online()) {
-        if let Ok(services) = client.mdns_services() {
-            if let Some(conn_svc) = services
-                .iter()
-                .find(|s| s.service_type == "_adb-tls-connect._tcp")
-            {
-                if let Some(ip) = extract_ip(&conn_svc.addr) {
-                    save_last_ip(ip);
+        let trust = shunt_adb::detect_network_trust();
+        if trust.allows_wireless_auto_connect() {
+            if let Ok(services) = client.mdns_services() {
+                if let Some(conn_svc) = services
+                    .iter()
+                    .find(|s| s.service_type == "_adb-tls-connect._tcp")
+                {
+                    if let Some(ip) = extract_ip(&conn_svc.addr) {
+                        save_last_ip(ip);
+                    }
+                    let _ = client.connect(&conn_svc.addr);
+                    devices = client.list_devices().unwrap_or_default();
                 }
-                let _ = client.connect(&conn_svc.addr);
-                devices = client.list_devices().unwrap_or_default();
             }
-        }
-    }
-    if !devices.iter().any(|d| d.is_online()) {
-        if let Some(last_ip) = load_last_ip() {
-            let fixed = format!("{last_ip}:5555");
-            let _ = client.connect(&fixed);
-            devices = client.list_devices().unwrap_or_default();
+            if !devices.iter().any(|d| d.is_online()) {
+                if let Some(last_ip) = load_last_ip() {
+                    let fixed = format!("{last_ip}:5555");
+                    let _ = client.connect(&fixed);
+                    devices = client.list_devices().unwrap_or_default();
+                }
+            }
         }
     }
 
@@ -303,7 +307,7 @@ fn resolve_target_device(connect_addr: Option<&str>) -> Option<(AdbClient, Strin
         save_last_ip(&ip);
     }
 
-    // Wake the phone automatically if it is asleep so Veloz never opens on a black frame.
+    // Wake the phone automatically if it is asleep so Shunt never opens on a black frame.
     let _ = client.wake_if_asleep(&device.serial);
 
     let size = client.screen_size(&device.serial).unwrap_or((1080, 2460));
@@ -323,6 +327,38 @@ fn resolve_target_device(connect_addr: Option<&str>) -> Option<(AdbClient, Strin
     Some((client, device.serial.clone(), size))
 }
 
+struct LiveTelemetry {
+    fps: AtomicU32,
+    kbps: AtomicU32,
+    decode_us: AtomicU32,
+    battery: AtomicU32, // 0..=100, 255 = unknown
+}
+
+impl LiveTelemetry {
+    fn new() -> Self {
+        Self {
+            fps: AtomicU32::new(0),
+            kbps: AtomicU32::new(0),
+            decode_us: AtomicU32::new(0),
+            battery: AtomicU32::new(255),
+        }
+    }
+
+    fn format_summary(&self) -> String {
+        let fps = self.fps.load(Ordering::Relaxed);
+        let kbps = self.kbps.load(Ordering::Relaxed);
+        let decode_us = self.decode_us.load(Ordering::Relaxed);
+        let bat = self.battery.load(Ordering::Relaxed);
+        let mbps = kbps as f32 / 1000.0;
+        let ms = decode_us as f32 / 1000.0;
+        if bat <= 100 {
+            format!("{fps} fps · {mbps:.1} Mbps · {ms:.1} ms · {bat}%")
+        } else {
+            format!("{fps} fps · {mbps:.1} Mbps · {ms:.1} ms")
+        }
+    }
+}
+
 fn spawn_stream_worker(
     client: AdbClient,
     serial: String,
@@ -332,8 +368,9 @@ fn spawn_stream_worker(
     running: Arc<AtomicBool>,
     disconnected: Arc<AtomicBool>,
     active_child: Arc<Mutex<Option<std::process::Child>>>,
+    telemetry: Arc<LiveTelemetry>,
 ) {
-    // Spawn lightweight orientation watcher so rotating the phone auto-adapts Veloz.
+    // Spawn lightweight orientation watcher so rotating the phone auto-adapts Shunt.
     let watcher_client = client.clone();
     let watcher_serial = serial.clone();
     let watcher_landscape = Arc::clone(&landscape_flag);
@@ -380,6 +417,10 @@ fn spawn_stream_worker(
         let mut pending_au: Vec<u8> = Vec::with_capacity(256 * 1024);
         let mut decoded_count: u64 = 0;
         let mut empty_exits: u32 = 0;
+        let mut win_start = Instant::now();
+        let mut win_bytes: u64 = 0;
+        let mut win_frames: u32 = 0;
+        let mut win_decode_us: u64 = 0;
 
         while running.load(Ordering::Relaxed) {
             let is_land = landscape_flag.load(Ordering::Relaxed);
@@ -429,6 +470,7 @@ fn spawn_stream_worker(
                         Ok(0) => break,
                         Ok(n) => {
                             got_bytes = true;
+                            win_bytes += n as u64;
                             for nal in splitter.push(&buf[..n]) {
                                 let ntype = nal_unit_type(&nal).unwrap_or(0);
                                 pending_au.extend_from_slice(&nal);
@@ -447,7 +489,9 @@ fn spawn_stream_worker(
                                     awaiting_idr = false;
                                 }
 
+                                let dec_t0 = Instant::now();
                                 if let Ok(frames) = decoder.decode_chunk(&pending_au) {
+                                    let dec_us = dec_t0.elapsed().as_micros() as u64;
                                     if let Some(last) = frames.into_iter().last() {
                                         if decoded_count == 0 {
                                             println!(
@@ -456,12 +500,32 @@ fn spawn_stream_worker(
                                             );
                                         }
                                         decoded_count += 1;
+                                        win_frames = win_frames.saturating_add(1);
+                                        win_decode_us += dec_us;
                                         if let Ok(mut slot) = latest_frame.lock() {
                                             *slot = Some(last);
                                         }
                                     }
                                 }
                                 pending_au.clear();
+                            }
+
+                            let elapsed = win_start.elapsed().as_secs_f32();
+                            if elapsed >= 1.0 {
+                                let fps = (win_frames as f32 / elapsed).round() as u32;
+                                let kbps = ((win_bytes as f32 * 8.0) / elapsed / 1000.0).round() as u32;
+                                let avg_us = if win_frames > 0 {
+                                    (win_decode_us / win_frames as u64) as u32
+                                } else {
+                                    0
+                                };
+                                telemetry.fps.store(fps, Ordering::Relaxed);
+                                telemetry.kbps.store(kbps, Ordering::Relaxed);
+                                telemetry.decode_us.store(avg_us, Ordering::Relaxed);
+                                win_start = Instant::now();
+                                win_bytes = 0;
+                                win_frames = 0;
+                                win_decode_us = 0;
                             }
                         }
                         Err(_) => break,
@@ -873,7 +937,7 @@ fn execute_panel_action(hwnd: HWND, state: &mut AppState, action: usize) {
 }
 
 fn run_window(
-    config: VelozConfig,
+    config: ShuntConfig,
     connect_addr: Option<String>,
     headless_check: bool,
 ) -> windows::core::Result<SessionEnd> {
@@ -885,6 +949,7 @@ fn run_window(
     let active_video_child = Arc::new(Mutex::new(None));
     let active_audio_child = Arc::new(Mutex::new(None));
     let active_control_child = Arc::new(Mutex::new(None));
+    let telemetry = Arc::new(LiveTelemetry::new());
     let mut control_client = control::ControlClient::disconnected();
     let mut session_client: Option<(AdbClient, String)> = None;
 
@@ -914,6 +979,23 @@ fn run_window(
                     Arc::clone(&active_audio_child),
                 );
             }
+            let bat_client = client.clone();
+            let bat_serial = serial.clone();
+            let bat_running = Arc::clone(&running);
+            let bat_telemetry = Arc::clone(&telemetry);
+            thread::spawn(move || {
+                while bat_running.load(Ordering::Relaxed) {
+                    if let Ok(level) = bat_client.battery_level(&bat_serial) {
+                        bat_telemetry.battery.store(level as u32, Ordering::Relaxed);
+                    }
+                    for _ in 0..30 {
+                        if !bat_running.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        thread::sleep(Duration::from_secs(1));
+                    }
+                }
+            });
             spawn_stream_worker(
                 client,
                 serial,
@@ -923,6 +1005,7 @@ fn run_window(
                 Arc::clone(&running),
                 Arc::clone(&disconnected),
                 Arc::clone(&active_video_child),
+                Arc::clone(&telemetry),
             );
             (Some(tx), size)
         } else {
@@ -934,7 +1017,7 @@ fn run_window(
 
     unsafe {
         let hinstance = GetModuleHandleW(None)?;
-        let class_name = w!("VelozMainWindowClass");
+        let class_name = w!("ShuntMainWindowClass");
 
         let wnd_class = WNDCLASSW {
             hInstance: hinstance.into(),
@@ -1022,7 +1105,14 @@ fn run_window(
         let mut msg = MSG::default();
         let mut last_landscape = landscape_flag.load(Ordering::Relaxed);
         let mut needs_redraw = true;
+        let mut last_telemetry_push = Instant::now();
         loop {
+            if last_telemetry_push.elapsed() >= Duration::from_secs(1) {
+                last_telemetry_push = Instant::now();
+                if let Some(panel) = state.panel.as_mut() {
+                    panel.set_telemetry(telemetry.format_summary());
+                }
+            }
             if disconnected.load(Ordering::Relaxed) {
                 state.closing_for_disconnect = true;
                 running.store(false, Ordering::Relaxed);
@@ -1410,7 +1500,7 @@ unsafe extern "system" fn wnd_proc(
             unsafe { DragFinish(hdrop) };
             LRESULT(0)
         }
-        WM_VELOZ_PANEL_ACTION => {
+        WM_SHUNT_PANEL_ACTION => {
             if let Some(state) = unsafe { get_state(hwnd) } {
                 if wparam.0 == 0 {
                     if let Some(panel) = &mut state.panel {

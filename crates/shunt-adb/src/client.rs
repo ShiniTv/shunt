@@ -229,6 +229,12 @@ impl AdbClient {
             .map(|_| ())
     }
 
+    /// Reads the current battery percentage (0..=100) from Android `dumpsys battery`.
+    pub fn battery_level(&self, serial: &str) -> Result<u8, String> {
+        let out = self.run(&["-s", serial, "shell", "dumpsys", "battery"])?;
+        parse_battery_level(&out).ok_or_else(|| "no battery level in dumpsys output".to_string())
+    }
+
     /// Expands the Quick Settings / Control Center shade (Wi-Fi, Mobile Data, Bluetooth, etc.).
     pub fn expand_quick_settings(&self, serial: &str) -> Result<(), String> {
         self.run(&["-s", serial, "shell", "cmd", "statusbar", "expand-settings"])
@@ -268,12 +274,12 @@ impl AdbClient {
             .map(|_| ())
     }
 
-    /// Pushes any file dropped onto Veloz into `/sdcard/Download/`.
+    /// Pushes any file dropped onto Shunt into `/sdcard/Download/`.
     pub fn push_file_to_downloads(&self, serial: &str, local_path: &str) -> Result<String, String> {
         self.run(&["-s", serial, "push", local_path, "/sdcard/Download/"])
     }
 
-    /// Installs an APK dropped onto Veloz (`adb install -r`).
+    /// Installs an APK dropped onto Shunt (`adb install -r`).
     pub fn install_apk(&self, serial: &str, local_apk: &str) -> Result<String, String> {
         self.run(&["-s", serial, "install", "-r", local_apk])
     }
@@ -536,6 +542,18 @@ fn find_adb_on_windows() -> Option<PathBuf> {
     None
 }
 
+/// Parses the battery percentage (`0..=100`) from `adb shell dumpsys battery` output.
+pub fn parse_battery_level(output: &str) -> Option<u8> {
+    for raw in output.lines() {
+        let line = raw.trim();
+        if let Some(rest) = line.strip_prefix("level:") {
+            let val = rest.trim().parse::<u8>().ok()?;
+            return Some(val.min(100));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -576,7 +594,7 @@ R5CT12345AB            device product:dm1q model:SM_S911B device:dm1q transport_
         let sample = "\
 List of discovered mdns services
 adb-080203328A005265-JyaMAm\t_adb-tls-connect._tcp\t192.168.1.100:45291
-veloz-9f2a\t_adb-tls-pairing._tcp\t192.168.1.100:39123
+shunt-9f2a\t_adb-tls-pairing._tcp\t192.168.1.100:39123
 ";
         let services = parse_mdns_services(sample);
         assert_eq!(services.len(), 2);
@@ -591,5 +609,19 @@ veloz-9f2a\t_adb-tls-pairing._tcp\t192.168.1.100:39123
         assert_eq!(extract_ip("192.168.1.100:45291"), Some("192.168.1.100"));
         assert_eq!(extract_ip("192.168.1.100:5555"), Some("192.168.1.100"));
         assert_eq!(extract_ip("invalid"), None);
+    }
+
+    #[test]
+    fn parses_android_battery_level() {
+        let sample = "\
+Current Battery Service state:
+  AC powered: false
+  USB powered: true
+  level: 84
+  scale: 100
+";
+        assert_eq!(parse_battery_level(sample), Some(84));
+        assert_eq!(parse_battery_level("level: 100\n"), Some(100));
+        assert_eq!(parse_battery_level("scale: 100\n"), None);
     }
 }

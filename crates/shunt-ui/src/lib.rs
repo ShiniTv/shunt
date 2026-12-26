@@ -100,6 +100,24 @@ impl UiState {
                 shortcut: Some("Ctrl+Shift+P"),
             },
             CommandItem {
+                id: "window.fit_fill".into(),
+                label: "Alternar modo Fit / Fill".into(),
+                category: "Vista",
+                shortcut: Some("Ctrl+M"),
+            },
+            CommandItem {
+                id: "window.auto_fit".into(),
+                label: "Auto-ajustar ventana sin bordes".into(),
+                category: "Vista",
+                shortcut: Some("Ctrl+A"),
+            },
+            CommandItem {
+                id: "window.topmost".into(),
+                label: "Fijar encima (Always-on-Top)".into(),
+                category: "Ventana",
+                shortcut: Some("Ctrl+O"),
+            },
+            CommandItem {
                 id: "view.telemetry".into(),
                 label: "Mostrar / ocultar telemetría".into(),
                 category: "Vista",
@@ -109,12 +127,18 @@ impl UiState {
                 id: "audio.mute".into(),
                 label: "Silenciar / reactivar audio".into(),
                 category: "Audio",
-                shortcut: Some("Ctrl+M"),
+                shortcut: Some("Ctrl+U"),
             },
             CommandItem {
-                id: "stream.rotate".into(),
-                label: "Rotar pantalla 90°".into(),
-                category: "Stream",
+                id: "device.screen_power".into(),
+                label: "Apagar / encender pantalla física".into(),
+                category: "Control",
+                shortcut: Some("Ctrl+S"),
+            },
+            CommandItem {
+                id: "nav.recents".into(),
+                label: "Apps recientes".into(),
+                category: "Control",
                 shortcut: Some("Ctrl+R"),
             },
             CommandItem {

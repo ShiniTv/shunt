@@ -1,4 +1,4 @@
-//! Pre-launch Linear-style visual connection window for Veloz (Fase A + Fase B):
+//! Pre-launch Linear-style visual connection window for Shunt (Fase A + Fase B):
 //! - Auto-detects already-paired Android devices via `adb mdns services` / `adb devices -l`
 //! - `QR` tab: real scannable `WIFI:T:ADB;S:...;P:...;;` QR code with automatic mDNS pairing
 //! - `Código` tab: simple `IP:Puerto` + 6-digit pairing code inputs (no PowerShell needed!)
@@ -245,7 +245,7 @@ unsafe fn run_dialog_window(
 ) -> windows::core::Result<Option<String>> {
     unsafe {
         let hinstance = GetModuleHandleW(None)?;
-        let class_name = w!("VelozConnectWindowV1");
+        let class_name = w!("ShuntConnectWindowV1");
         let wc = WNDCLASSW {
             hInstance: hinstance.into(),
             lpszClassName: class_name,
@@ -404,7 +404,7 @@ fn generate_pairing_payload() -> QrPairingPayload {
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     x ^= x >> 31;
-    let service = format!("veloz-{:06x}", x & 0xFF_FFFF);
+    let service = format!("shunt-{:06x}", x & 0xFF_FFFF);
     let password = format!("{:06}", (x >> 24) % 1_000_000);
     QrPairingPayload::new(service, password)
 }

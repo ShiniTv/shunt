@@ -4,7 +4,7 @@ import android.os.Looper;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Lightweight Android-side agent for Veloz Fase 2.
+ * Lightweight Android-side agent for Shunt Fase 2.
  * Executed via:
  *   CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server [mode]
  *

@@ -1,5 +1,5 @@
 //! Native Windows WASAPI low-latency PCM audio player (48 kHz stereo 16-bit LE).
-//! Streams raw audio bytes received from `veloz-server.jar --audio-pcm` straight to the speakers.
+//! Streams raw audio bytes received from `shunt-server.jar --audio-pcm` straight to the speakers.
 
 use std::io::Read;
 use std::ptr;
@@ -26,7 +26,7 @@ const BLOCK_ALIGN: u16 = CHANNELS * (BITS_PER_SAMPLE / 8); // 4 bytes/frame
 const BYTES_PER_SEC: u32 = SAMPLE_RATE * BLOCK_ALIGN as u32;
 const BUFFER_DURATION_HNS: i64 = 1_000_000;
 
-/// Spawns a background thread that captures Android internal audio via `veloz-server.jar`
+/// Spawns a background thread that captures Android internal audio via `shunt-server.jar`
 /// and plays it in real time through Windows default audio output (WASAPI).
 /// Writes the active `Child` into `active_child` so shutdown can kill it immediately.
 pub fn spawn_audio_worker(

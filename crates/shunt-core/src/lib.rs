@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Core domain types, backend traits, telemetry structs, and Linear UI tokens for Veloz.
+//! Core domain types, backend traits, telemetry structs, and Linear UI tokens for Shunt.
 
 pub mod tokens;
 
@@ -147,7 +147,7 @@ impl FrameTimings {
 }
 
 #[derive(Debug, Clone)]
-pub struct VelozConfig {
+pub struct ShuntConfig {
     pub preferred_codec: VideoCodec,
     pub max_bitrate_bps: u32,
     pub target_fps: u32,
@@ -157,7 +157,7 @@ pub struct VelozConfig {
     pub auto_sync_clipboard: bool,
 }
 
-impl Default for VelozConfig {
+impl Default for ShuntConfig {
     fn default() -> Self {
         Self {
             preferred_codec: VideoCodec::H265,
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn default_config_keeps_clipboard_sync_opt_in() {
-        let cfg = VelozConfig::default();
+        let cfg = ShuntConfig::default();
         assert!(!cfg.auto_sync_clipboard);
         assert_eq!(cfg.aspect_mode, AspectMode::Fit);
     }

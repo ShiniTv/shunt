@@ -1,4 +1,4 @@
-//! Draggable, compact, tabbed, double-buffered Linear-style Command Panel (`Ctrl+K`) for Veloz.
+//! Draggable, compact, tabbed, double-buffered Linear-style Command Panel (`Ctrl+K`) for Shunt.
 
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -29,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
-pub const WM_VELOZ_PANEL_ACTION: u32 = 0x8001;
+pub const WM_SHUNT_PANEL_ACTION: u32 = 0x8001;
 
 pub const ACTION_TOGGLE_PANEL: usize = 0;
 pub const ACTION_AUTO_FIT: usize = 1;
@@ -197,6 +197,7 @@ struct PanelInternal {
     hover_close: bool,
     keyboard_on: bool,
     tracking_mouse: bool,
+    telemetry_text: String,
     font_title: HFONT,
     font_body: HFONT,
     font_key: HFONT,
@@ -224,7 +225,7 @@ impl OptionsPanel {
     pub fn create(parent: HWND) -> windows::core::Result<Self> {
         unsafe {
             let hinstance = GetModuleHandleW(None)?;
-            let class_name = w!("VelozLinearPanelV4");
+            let class_name = w!("ShuntLinearPanelV4");
 
             let wc = WNDCLASSW {
                 hInstance: hinstance.into(),
@@ -279,6 +280,7 @@ impl OptionsPanel {
                 hover_close: false,
                 keyboard_on: true,
                 tracking_mouse: false,
+                telemetry_text: String::new(),
                 font_title: make_font(-12, 700),
                 font_body: make_font(-13, 500),
                 font_key: make_font(-11, 500),
@@ -300,6 +302,19 @@ impl OptionsPanel {
                 state.keyboard_on = enabled;
                 if self.visible {
                     let _ = InvalidateRect(Some(self.hwnd), None, false);
+                }
+            }
+        }
+    }
+
+    pub fn set_telemetry(&mut self, text: String) {
+        unsafe {
+            if let Some(state) = PanelInternal::from_hwnd(self.hwnd) {
+                if state.telemetry_text != text {
+                    state.telemetry_text = text;
+                    if self.visible {
+                        let _ = InvalidateRect(Some(self.hwnd), None, false);
+                    }
                 }
             }
         }
@@ -580,13 +595,18 @@ unsafe fn render_panel(hwnd: HWND, state: &PanelInternal) {
             }
         }
 
-        // Subtle footer hint
+        // Subtle footer with live telemetry when connected
         SelectObject(mem_dc, state.font_key.into());
+        let footer = if state.telemetry_text.is_empty() {
+            "Shunt  ·  Esc o Ctrl+K para cerrar"
+        } else {
+            &state.telemetry_text
+        };
         draw_text_str(
             mem_dc,
-            "Shunt  ·  Esc o Ctrl+K para cerrar",
+            footer,
             rc(16, PANEL_HEIGHT - 24, PANEL_WIDTH - 32, 18),
-            TEXT_MUTED,
+            if state.telemetry_text.is_empty() { TEXT_MUTED } else { TEXT_SECONDARY },
             DT_CENTER.0 | DT_VCENTER.0 | DT_SINGLELINE.0,
         );
 
@@ -684,7 +704,7 @@ unsafe extern "system" fn panel_wnd_proc(
                     let _ = unsafe {
                         SendMessageW(
                             state.parent,
-                            WM_VELOZ_PANEL_ACTION,
+                            WM_SHUNT_PANEL_ACTION,
                             Some(WPARAM(ACTION_TOGGLE_PANEL)),
                             Some(LPARAM(0)),
                         )
@@ -706,7 +726,7 @@ unsafe extern "system" fn panel_wnd_proc(
                         let _ = unsafe {
                             SendMessageW(
                                 state.parent,
-                                WM_VELOZ_PANEL_ACTION,
+                                WM_SHUNT_PANEL_ACTION,
                                 Some(WPARAM(item.action)),
                                 Some(LPARAM(0)),
                             )
@@ -724,7 +744,7 @@ unsafe extern "system" fn panel_wnd_proc(
                     let _ = unsafe {
                         SendMessageW(
                             state.parent,
-                            WM_VELOZ_PANEL_ACTION,
+                            WM_SHUNT_PANEL_ACTION,
                             Some(WPARAM(ACTION_TOGGLE_PANEL)),
                             Some(LPARAM(0)),
                         )
@@ -744,7 +764,7 @@ unsafe extern "system" fn panel_wnd_proc(
                 let _ = unsafe {
                     SendMessageW(
                         state.parent,
-                        WM_VELOZ_PANEL_ACTION,
+                        WM_SHUNT_PANEL_ACTION,
                         Some(WPARAM(ACTION_TOGGLE_PANEL)),
                         Some(LPARAM(0)),
                     )

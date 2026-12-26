@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Binary framing protocol for Veloz's 3 independent logical streams (Video, Audio, Control).
+//! Binary framing protocol for Shunt's 3 independent logical streams (Video, Audio, Control).
 
 pub const HEADER_SIZE: usize = 14;
 pub const FLAG_KEYFRAME: u8 = 0b0000_0001;

@@ -1,4 +1,4 @@
-# Veloz Android Server (`shunt-server.jar`) — Fase 2
+# Shunt Android Server (`shunt-server.jar`) — Fase 2
 
 Agente DEX ultraligero (~60–100 KB) desplegado en `/data/local/tmp/shunt-server.jar` y ejecutado bajo UID `shell` (2000) mediante `app_process`:
 

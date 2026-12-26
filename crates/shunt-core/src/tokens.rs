@@ -1,4 +1,4 @@
-//! Linear-inspired dark-first visual design tokens for Veloz.
+//! Linear-inspired dark-first visual design tokens for Shunt.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgba {
