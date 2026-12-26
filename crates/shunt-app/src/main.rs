@@ -54,7 +54,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetWindowLongPtrW,
     GetWindowPlacement, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
     HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST, HWND_TOPMOST,
-    IDC_ARROW, LoadCursorW, MSG, NCCALCSIZE_PARAMS, PM_REMOVE, PeekMessageW, PostQuitMessage,
+    IDC_ARROW, LoadCursorW, LoadIconW, MSG, NCCALCSIZE_PARAMS, PM_REMOVE, PeekMessageW, PostQuitMessage,
     RegisterClassW, SW_SHOW, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
     SWP_NOZORDER, SetCursor, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_LONG_PTR_INDEX, WINDOW_STYLE, WINDOWPLACEMENT,
@@ -64,7 +64,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 const WM_MOUSELEAVE_MSG: u32 = 0x02A3;
-use windows::core::w;
+use windows::core::{PCWSTR, w};
 
 const RESIZE_BORDER_PX: i32 = 6;
 const CORNER_BORDER_PX: i32 = 10;
@@ -1019,11 +1019,13 @@ fn run_window(
         let hinstance = GetModuleHandleW(None)?;
         let class_name = w!("ShuntMainWindowClass");
 
+        let app_icon = LoadIconW(Some(hinstance.into()), PCWSTR(1 as *const u16)).unwrap_or_default();
         let wnd_class = WNDCLASSW {
             hInstance: hinstance.into(),
             lpszClassName: class_name,
             lpfnWndProc: Some(wnd_proc),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
+            hIcon: app_icon,
             ..Default::default()
         };
         RegisterClassW(&wnd_class);
