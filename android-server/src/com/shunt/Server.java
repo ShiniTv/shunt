@@ -55,10 +55,14 @@ public final class Server {
                 int height = args.length > 2 ? Integer.parseInt(args[2]) : 2460;
                 int bitrate = args.length > 3 ? Integer.parseInt(args[3]) : 20_000_000;
                 int fps = args.length > 4 ? Integer.parseInt(args[4]) : 60;
+                String codecArg = args.length > 5 ? args[5] : "h264";
+                String mime = "hevc".equalsIgnoreCase(codecArg) || "h265".equalsIgnoreCase(codecArg)
+                        ? "video/hevc"
+                        : "video/avc";
                 AtomicBoolean running = new AtomicBoolean(true);
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> running.set(false)));
                 try {
-                    VideoCapture.streamH264(System.out, width, height, bitrate, fps, running);
+                    VideoCapture.streamVideo(System.out, width, height, bitrate, fps, mime, running);
                 } catch (Throwable t) {
                     System.err.println("ERR:video:" + t.getClass().getName() + ": " + t.getMessage());
                     t.printStackTrace(System.err);

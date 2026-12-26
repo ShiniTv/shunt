@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class VideoCapture {
     private static final String MIME_AVC = "video/avc";
+    private static final String MIME_HEVC = "video/hevc";
     private static final int TIMEOUT_US = 10_000;
 
     private VideoCapture() {}
@@ -32,23 +33,39 @@ public final class VideoCapture {
             int fps,
             AtomicBoolean running
     ) throws Exception {
+        streamVideo(out, width, height, bitrate, fps, MIME_AVC, running);
+    }
+
+    public static void streamVideo(
+            OutputStream out,
+            int width,
+            int height,
+            int bitrate,
+            int fps,
+            String preferredMime,
+            AtomicBoolean running
+    ) throws Exception {
         int w = alignEven(Math.max(360, width));
         int h = alignEven(Math.max(360, height));
 
-        MediaFormat format = MediaFormat.createVideoFormat(MIME_AVC, w, h);
-        format.setInteger(MediaFormat.KEY_COLOR_FORMAT,
-                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
-        format.setInteger(MediaFormat.KEY_PRIORITY, 0);
-        if (Build.VERSION.SDK_INT >= 30) {
-            format.setInteger("low-latency", 1);
+        String activeMime = preferredMime != null ? preferredMime : MIME_AVC;
+        MediaCodec codec;
+        MediaFormat format;
+        try {
+            format = buildFormat(activeMime, w, h, bitrate, fps);
+            codec = MediaCodec.createEncoderByType(activeMime);
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        } catch (Throwable t) {
+            if (!MIME_AVC.equals(activeMime)) {
+                System.err.println("VIDEO: " + activeMime + " unavailable (" + t.getMessage() + "), falling back to H.264");
+                activeMime = MIME_AVC;
+                format = buildFormat(activeMime, w, h, bitrate, fps);
+                codec = MediaCodec.createEncoderByType(activeMime);
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            } else {
+                throw t;
+            }
         }
-        format.setInteger("max-bframes", 0);
-
-        MediaCodec codec = MediaCodec.createEncoderByType(MIME_AVC);
-        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         Surface inputSurface = codec.createInputSurface();
 
         IBinder displayToken = null;
@@ -60,7 +77,7 @@ public final class VideoCapture {
             }
 
             codec.start();
-            System.err.println("VIDEO: MediaCodec H.264 started " + w + "x" + h + " @" + fps + "fps");
+            System.err.println("VIDEO: MediaCodec " + activeMime + " started " + w + "x" + h + " @" + fps + "fps");
 
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             byte[] ioBuf = new byte[64 * 1024];
@@ -196,6 +213,21 @@ public final class VideoCapture {
             Method destroy = sc.getMethod("destroyDisplay", IBinder.class);
             destroy.invoke(null, token);
         } catch (Throwable ignored) {}
+    }
+
+    private static MediaFormat buildFormat(String mime, int w, int h, int bitrate, int fps) {
+        MediaFormat format = MediaFormat.createVideoFormat(mime, w, h);
+        format.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+        format.setInteger(MediaFormat.KEY_PRIORITY, 0);
+        if (Build.VERSION.SDK_INT >= 30) {
+            format.setInteger("low-latency", 1);
+        }
+        format.setInteger("max-bframes", 0);
+        return format;
     }
 
     private static int alignEven(int v) {

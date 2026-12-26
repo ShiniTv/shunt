@@ -162,10 +162,12 @@ cargo build --release -p shunt-app
 - [x] Audio interno `48 kHz` estéreo en vivo vía WASAPI (`Ctrl+U`)
 - [x] Control táctil 1:1 en vivo (`TCP_NODELAY`) + `Luz móvil` (`Ctrl+S`) + auto-despertar
 - [x] Ventana visual **QR / Código / IP** + auto-conexión `:5555` + Drag & Drop + captura PNG
-- [ ] Compresión de audio **Opus** (`96–128 kbps`) para menor consumo Wi-Fi
-- [ ] Decodificación GPU *zero-copy* (`IMFDXGIDeviceManager` + `D3D11VA`) y soporte **H.265 / AV1**
-- [ ] Barra superior *auto-hide* con telemetría real (FPS, Mbps, batería)
-- [ ] Detección real de red privada/pública (`NetworkTrust`) e instalador MSI
+- [x] Telemetría en vivo (FPS, Mbps, latencia de decode, batería) en el panel `Ctrl+K`
+- [x] Detección real de red privada/pública (`NetworkTrust`) en Windows
+- [x] Base **D3D11VA** (`IMFDXGIDeviceManager`) y selector **H.264 / H.265 (HEVC) / AV1** en `shunt-decode` + fallback `video/hevc` → `video/avc` en Android
+- [x] Script reproducible de empaquetado portable (`scripts/build-release.ps1`)
+- [ ] Compresión de audio **Opus** (`96–128 kbps`) para menor consumo Wi-Fi *(requiere `libopus` / `cmake`)*
+- [ ] Instalador `.msi` automatizado *(requiere WiX Toolset)*
 
 ---
 

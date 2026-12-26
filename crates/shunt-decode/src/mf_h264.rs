@@ -2,19 +2,23 @@
 
 use std::ptr;
 
+use shunt_core::VideoCodec;
 use windows::Win32::Media::MediaFoundation::{
-    CLSID_MSH264DecoderMFT, IMFMediaBuffer, IMFMediaType, IMFSample, IMFTransform,
-    MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_MT_DEFAULT_STRIDE,
-    MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_VERSION, MFCreateMediaType,
-    MFCreateMemoryBuffer, MFCreateSample, MFMediaType_Video, MFT_MESSAGE_COMMAND_DRAIN,
+    CLSID_MSH264DecoderMFT, IMFDXGIDeviceManager, IMFMediaBuffer, IMFMediaType, IMFSample,
+    IMFTransform, MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE,
+    MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SA_D3D11_AWARE,
+    MF_VERSION, MFT_CATEGORY_VIDEO_DECODER, MFT_ENUM_FLAG_ASYNCMFT, MFT_ENUM_FLAG_HARDWARE,
+    MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT, MFT_MESSAGE_COMMAND_DRAIN,
     MFT_MESSAGE_COMMAND_FLUSH, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
-    MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER, MFT_OUTPUT_STREAM_INFO,
-    MFStartup, MFSTARTUP_NOSOCKET, MFVideoFormat_H264, MFVideoFormat_NV12,
+    MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_MESSAGE_SET_D3D_MANAGER, MFT_OUTPUT_DATA_BUFFER,
+    MFT_OUTPUT_STREAM_INFO, MFT_REGISTER_TYPE_INFO, MFCreateMediaType, MFCreateMemoryBuffer,
+    MFCreateSample, MFMediaType_Video, MFStartup, MFSTARTUP_NOSOCKET, MFTEnumEx,
+    MFVideoFormat_AV1, MFVideoFormat_H264, MFVideoFormat_HEVC, MFVideoFormat_NV12,
 };
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
 };
-use windows::core::{GUID, Result};
+use windows::core::{GUID, Interface, Result};
 
 /// `CODECAPI_AVLowLatencyMode` (`{9C27891A-ED7A-40E1-88E8-B22727A024EE}`)
 const CODECAPI_AV_LOW_LATENCY_MODE: GUID =
@@ -31,9 +35,11 @@ pub struct Nv12Frame {
     pub data: Vec<u8>,
 }
 
-/// Low-latency Windows Media Foundation H.264 decoder (built into Windows 10/11).
+/// Low-latency Windows Media Foundation video decoder (H.264, H.265/HEVC, AV1) built into Windows 10/11.
 pub struct MfH264Decoder {
     transform: IMFTransform,
+    codec: VideoCodec,
+    d3d11_bound: bool,
     width: u32,
     height: u32,
     stride: u32,
@@ -44,12 +50,18 @@ pub struct MfH264Decoder {
 
 impl MfH264Decoder {
     pub fn new() -> Result<Self> {
+        Self::new_with_codec(VideoCodec::H264)
+    }
+
+    /// Creates a low-latency Media Foundation decoder for H.264, H.265 (HEVC), or AV1.
+    /// Prefers hardware-accelerated MFTs when available, falling back to the built-in H.264 MFT.
+    pub fn new_with_codec(codec: VideoCodec) -> Result<Self> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET)?;
 
-            let transform: IMFTransform =
-                CoCreateInstance(&CLSID_MSH264DecoderMFT, None, CLSCTX_INPROC_SERVER)?;
+            let subtype = codec_to_mf_subtype(codec);
+            let transform = create_video_decoder_mft(codec, &subtype)?;
 
             // Enable low-latency mode on the decoder attributes store so frames emit immediately
             // instead of buffering 8–16 frames internally (critical for live screen mirroring).
@@ -59,11 +71,13 @@ impl MfH264Decoder {
 
             let input_type: IMFMediaType = MFCreateMediaType()?;
             input_type.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
-            input_type.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
+            input_type.SetGUID(&MF_MT_SUBTYPE, &subtype)?;
             transform.SetInputType(0, &input_type, 0)?;
 
             let mut decoder = Self {
                 transform,
+                codec,
+                d3d11_bound: false,
                 width: 0,
                 height: 0,
                 stride: 0,
@@ -82,6 +96,41 @@ impl MfH264Decoder {
 
             Ok(decoder)
         }
+    }
+
+    pub fn codec(&self) -> VideoCodec {
+        self.codec
+    }
+
+    /// Returns `true` when the active MFT advertises `MF_SA_D3D11_AWARE`.
+    pub fn is_d3d11_aware(&self) -> bool {
+        unsafe {
+            self.transform
+                .GetAttributes()
+                .and_then(|attrs| attrs.GetUINT32(&MF_SA_D3D11_AWARE))
+                .map(|v| v != 0)
+                .unwrap_or(false)
+        }
+    }
+
+    /// Attaches a Direct3D 11 device manager (`IMFDXGIDeviceManager`) to enable D3D11VA hardware
+    /// decoding when supported by the MFT. Returns `Ok(true)` if bound, `Ok(false)` if software
+    /// fallback should remain active.
+    pub fn attach_d3d11_manager(&mut self, manager: &IMFDXGIDeviceManager) -> Result<bool> {
+        if !self.is_d3d11_aware() {
+            return Ok(false);
+        }
+        let raw_ptr = manager.as_raw() as usize;
+        unsafe {
+            self.transform
+                .ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, raw_ptr)?;
+        }
+        self.d3d11_bound = true;
+        Ok(true)
+    }
+
+    pub fn is_d3d11_bound(&self) -> bool {
+        self.d3d11_bound
     }
 
     pub fn dimensions(&self) -> (u32, u32, u32) {
@@ -280,6 +329,73 @@ impl MfH264Decoder {
             data: actual_data,
         })
     }
+}
+
+fn codec_to_mf_subtype(codec: VideoCodec) -> GUID {
+    match codec {
+        VideoCodec::H264 => MFVideoFormat_H264,
+        VideoCodec::H265 => MFVideoFormat_HEVC,
+        VideoCodec::Av1 => MFVideoFormat_AV1,
+    }
+}
+
+unsafe fn create_video_decoder_mft(codec: VideoCodec, subtype: &GUID) -> Result<IMFTransform> {
+    let input = MFT_REGISTER_TYPE_INFO {
+        guidMajorType: MFMediaType_Video,
+        guidSubtype: *subtype,
+    };
+    let output = MFT_REGISTER_TYPE_INFO {
+        guidMajorType: MFMediaType_Video,
+        guidSubtype: MFVideoFormat_NV12,
+    };
+
+    let mut activates = std::ptr::null_mut();
+    let mut count = 0u32;
+    let flags = MFT_ENUM_FLAG_HARDWARE
+        | MFT_ENUM_FLAG_SYNCMFT
+        | MFT_ENUM_FLAG_ASYNCMFT
+        | MFT_ENUM_FLAG_SORTANDFILTER;
+
+    let enum_res = unsafe {
+        MFTEnumEx(
+            MFT_CATEGORY_VIDEO_DECODER,
+            flags,
+            Some(&input),
+            Some(&output),
+            &mut activates,
+            &mut count,
+        )
+    };
+
+    if enum_res.is_ok() && count > 0 && !activates.is_null() {
+        let slice = unsafe { std::slice::from_raw_parts(activates, count as usize) };
+        let mut chosen: Option<IMFTransform> = None;
+        for act_opt in slice {
+            if let Some(act) = act_opt {
+                if chosen.is_none() {
+                    if let Ok(mft) = unsafe { act.ActivateObject::<IMFTransform>() } {
+                        chosen = Some(mft);
+                    }
+                }
+            }
+        }
+        unsafe {
+            // Drop each COM pointer in the array before freeing the array itself.
+            std::ptr::drop_in_place(std::ptr::slice_from_raw_parts_mut(activates, count as usize));
+            CoTaskMemFree(Some(activates.cast()));
+        }
+        if let Some(mft) = chosen {
+            return Ok(mft);
+        }
+    }
+
+    if matches!(codec, VideoCodec::H264) {
+        return unsafe { CoCreateInstance(&CLSID_MSH264DecoderMFT, None, CLSCTX_INPROC_SERVER) };
+    }
+
+    Err(windows::core::Error::from_hresult(
+        windows::Win32::Foundation::E_FAIL,
+    ))
 }
 
 unsafe fn create_sample_from_slice(bytes: &[u8]) -> Result<IMFSample> {
