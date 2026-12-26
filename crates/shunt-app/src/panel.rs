@@ -64,6 +64,7 @@ pub const ACTION_HUB_DISNEY: usize = 33;
 pub const ACTION_PASTE_CLIPBOARD: usize = 40;
 pub const ACTION_TOGGLE_KEYBOARD: usize = 41;
 pub const ACTION_PIN_WIFI_5555: usize = 42;
+pub const ACTION_TOGGLE_CODEC: usize = 43;
 
 const PANEL_WIDTH: i32 = 416;
 const PANEL_HEIGHT: i32 = 304;
@@ -148,7 +149,8 @@ const VISTA_ITEMS: &[Item] = &[
     Item { action: ACTION_SCALE_LARGE, label: "Grande 96%", shortcut: "", rect: rc(212, 150, 188, 38), accent: false },
     Item { action: ACTION_FULLSCREEN, label: "Fullscreen", shortcut: "F11", rect: rc(16, 196, 188, 38), accent: false },
     Item { action: ACTION_TOGGLE_TOPMOST, label: "Fijar encima", shortcut: "Ctrl+O", rect: rc(212, 196, 188, 38), accent: false },
-    Item { action: ACTION_SCREENSHOT, label: "Captura PNG (Imágenes\\Shunt)", shortcut: "^⇧S", rect: rc(16, 242, 384, 34), accent: false },
+    Item { action: ACTION_SCREENSHOT, label: "Captura PNG", shortcut: "^⇧S", rect: rc(16, 242, 188, 34), accent: false },
+    Item { action: ACTION_TOGGLE_CODEC, label: "Códec: H.264", shortcut: "HEVC", rect: rc(212, 242, 188, 34), accent: false },
 ];
 
 const CONTROL_ITEMS: &[Item] = &[
@@ -196,6 +198,7 @@ struct PanelInternal {
     hover_item: Option<usize>,
     hover_close: bool,
     keyboard_on: bool,
+    hevc_enabled: bool,
     tracking_mouse: bool,
     telemetry_text: String,
     font_title: HFONT,
@@ -279,6 +282,7 @@ impl OptionsPanel {
                 hover_item: None,
                 hover_close: false,
                 keyboard_on: true,
+                hevc_enabled: false,
                 tracking_mouse: false,
                 telemetry_text: String::new(),
                 font_title: make_font(-12, 700),
@@ -300,6 +304,17 @@ impl OptionsPanel {
         unsafe {
             if let Some(state) = PanelInternal::from_hwnd(self.hwnd) {
                 state.keyboard_on = enabled;
+                if self.visible {
+                    let _ = InvalidateRect(Some(self.hwnd), None, false);
+                }
+            }
+        }
+    }
+
+    pub fn set_hevc_enabled(&mut self, enabled: bool) {
+        unsafe {
+            if let Some(state) = PanelInternal::from_hwnd(self.hwnd) {
+                state.hevc_enabled = enabled;
                 if self.visible {
                     let _ = InvalidateRect(Some(self.hwnd), None, false);
                 }
@@ -551,18 +566,30 @@ unsafe fn render_panel(hwnd: HWND, state: &PanelInternal) {
                 item.rect.bottom - item.rect.top,
             );
 
-            // Live status dot for keyboard toggle
-            if item.action == ACTION_TOGGLE_KEYBOARD {
-                let dot_color = if state.keyboard_on { STATUS_ON } else { STATUS_OFF };
+            // Live status dot for keyboard or codec toggle
+            if item.action == ACTION_TOGGLE_KEYBOARD || item.action == ACTION_TOGGLE_CODEC {
+                let is_on = if item.action == ACTION_TOGGLE_KEYBOARD {
+                    state.keyboard_on
+                } else {
+                    state.hevc_enabled
+                };
+                let dot_color = if is_on { STATUS_ON } else { STATUS_OFF };
                 let dy = item.rect.top + (item.rect.bottom - item.rect.top - 7) / 2;
                 draw_rounded_box(mem_dc, rc(item.rect.left + 12, dy, 7, 7), dot_color, dot_color, 7);
                 let shifted_r = rc(label_r.left + 14, label_r.top, label_r.right - label_r.left - 14, label_r.bottom - label_r.top);
+                let text = if item.action == ACTION_TOGGLE_KEYBOARD {
+                    if state.keyboard_on { "Teclado PC: ON" } else { "Teclado PC: OFF" }
+                } else if state.hevc_enabled {
+                    "Códec: HEVC"
+                } else {
+                    "Códec: H.264"
+                };
                 SelectObject(mem_dc, state.font_body.into());
                 draw_text_str(
                     mem_dc,
-                    if state.keyboard_on { "Teclado PC: ON" } else { "Teclado PC: OFF" },
+                    text,
                     shifted_r,
-                    if state.keyboard_on { TEXT_PRIMARY } else { TEXT_SECONDARY },
+                    if is_on { TEXT_PRIMARY } else { TEXT_SECONDARY },
                     DT_LEFT.0 | DT_VCENTER.0 | DT_SINGLELINE.0,
                 );
             } else {

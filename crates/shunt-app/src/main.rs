@@ -22,13 +22,16 @@ use panel::{
     ACTION_HUB_DISNEY, ACTION_HUB_NETFLIX, ACTION_HUB_PRIME, ACTION_HUB_YOUTUBE,
     ACTION_NOTIFICATIONS, ACTION_PASTE_CLIPBOARD, ACTION_PIN_WIFI_5555, ACTION_POWER,
     ACTION_QUICK_SETTINGS, ACTION_RECENTS, ACTION_SCALE_COMPACT, ACTION_SCALE_LARGE,
-    ACTION_SCREEN_OFF_TOGGLE, ACTION_SCREENSHOT, ACTION_TOGGLE_FILL, ACTION_TOGGLE_KEYBOARD,
-    ACTION_TOGGLE_TOPMOST, ACTION_VOL_DOWN, ACTION_VOL_UP, OptionsPanel, WM_SHUNT_PANEL_ACTION,
+    ACTION_SCREEN_OFF_TOGGLE, ACTION_SCREENSHOT, ACTION_TOGGLE_CODEC, ACTION_TOGGLE_FILL,
+    ACTION_TOGGLE_KEYBOARD, ACTION_TOGGLE_TOPMOST, ACTION_VOL_DOWN, ACTION_VOL_UP, OptionsPanel,
+    WM_SHUNT_PANEL_ACTION,
 };
 use shunt_adb::{AdbClient, extract_ip, load_last_ip, save_last_ip};
 use shunt_core::tokens;
-use shunt_core::{AspectMode, ShuntConfig};
-use shunt_decode::{AnnexBSplitter, MfH264Decoder, Nv12Frame, nal_unit_type};
+use shunt_core::{AspectMode, ShuntConfig, VideoCodec};
+use shunt_decode::{
+    AnnexBSplitter, MfH264Decoder, Nv12Frame, create_dxgi_device_manager, nal_unit_type,
+};
 use shunt_input::normalize_pointer;
 use shunt_render::compute_viewport;
 use shunt_render::d3d11::{D3d11Renderer, TouchCursorState, is_device_lost};
@@ -108,6 +111,9 @@ struct AppState {
     tracking_mouse: bool,
     cursor_dirty: bool,
     audio_muted: Arc<AtomicBool>,
+    use_hevc: Arc<AtomicBool>,
+    restart_video: Arc<AtomicBool>,
+    active_video_child: Arc<Mutex<Option<std::process::Child>>>,
     closing_for_disconnect: bool,
     running: Arc<AtomicBool>,
 }
@@ -369,13 +375,14 @@ fn spawn_stream_worker(
     disconnected: Arc<AtomicBool>,
     active_child: Arc<Mutex<Option<std::process::Child>>>,
     telemetry: Arc<LiveTelemetry>,
+    use_hevc: Arc<AtomicBool>,
+    restart_stream: Arc<AtomicBool>,
 ) {
     // Spawn lightweight orientation watcher so rotating the phone auto-adapts Shunt.
     let watcher_client = client.clone();
     let watcher_serial = serial.clone();
     let watcher_landscape = Arc::clone(&landscape_flag);
     let watcher_running = Arc::clone(&running);
-    let restart_stream = Arc::new(AtomicBool::new(false));
     let watcher_restart = Arc::clone(&restart_stream);
     let watcher_child = Arc::clone(&active_child);
 
@@ -439,8 +446,32 @@ fn spawn_stream_worker(
             let stream_w = (((base_w as f32 * scale) as u32) / 2 * 2).max(360);
             let stream_h = (((base_h as f32 * scale) as u32) / 2 * 2).max(360);
 
+            let want_hevc = use_hevc.load(Ordering::Relaxed);
+            let target_codec = if want_hevc { VideoCodec::H265 } else { VideoCodec::H264 };
+            if decoder.codec() != target_codec {
+                match MfH264Decoder::new_with_codec(target_codec) {
+                    Ok(new_dec) => {
+                        println!(
+                            "Decodificador {} activo (D3D11VA aware: {}).",
+                            target_codec.display_name(),
+                            new_dec.is_d3d11_aware()
+                        );
+                        decoder = new_dec;
+                    }
+                    Err(err) => {
+                        eprintln!(
+                            "{} no disponible en este PC ({err}); volviendo a H.264.",
+                            target_codec.display_name()
+                        );
+                        use_hevc.store(false, Ordering::Relaxed);
+                    }
+                }
+            }
+            let effective_codec = if use_hevc.load(Ordering::Relaxed) { "hevc" } else { "h264" };
+
             println!(
-                "Stream H.264 ({}) iniciado: {stream_w}x{stream_h} @ {} Mbps",
+                "Stream {} ({}) iniciado: {stream_w}x{stream_h} @ {} Mbps",
+                effective_codec.to_uppercase(),
                 if is_land { "Horizontal" } else { "Vertical" },
                 STREAM_BITRATE / 1_000_000
             );
@@ -449,8 +480,13 @@ fn spawn_stream_worker(
             pending_au.clear();
             let mut awaiting_idr = true;
 
-            let mut child =
-                match client.spawn_h264_stream(&serial, stream_w, stream_h, STREAM_BITRATE) {
+            let mut child = match client.spawn_video_stream(
+                &serial,
+                stream_w,
+                stream_h,
+                STREAM_BITRATE,
+                effective_codec,
+            ) {
                     Ok(c) => c,
                     Err(err) => {
                         eprintln!("Error iniciando screenrecord: {err}");
@@ -890,6 +926,15 @@ fn execute_panel_action(hwnd: HWND, state: &mut AppState, action: usize) {
                 if state.keyboard_enabled { "ACTIVADO" } else { "DESACTIVADO" }
             );
         }
+        ACTION_TOGGLE_CODEC => {
+            let next = !state.use_hevc.load(Ordering::Relaxed);
+            state.use_hevc.store(next, Ordering::Relaxed);
+            if let Some(panel) = &mut state.panel {
+                panel.set_hevc_enabled(next);
+            }
+            state.restart_video.store(true, Ordering::Relaxed);
+            kill_active_child(&state.active_video_child);
+        }
         ACTION_PASTE_CLIPBOARD => {
             if let (Some(text), Some(tx)) = (read_windows_clipboard_text(hwnd), state.input_tx.as_ref()) {
                 let _ = tx.send(DeviceAction::Text(text));
@@ -946,6 +991,8 @@ fn run_window(
     let disconnected = Arc::new(AtomicBool::new(false));
     let landscape_flag = Arc::new(AtomicBool::new(false));
     let audio_muted = Arc::new(AtomicBool::new(false));
+    let use_hevc = Arc::new(AtomicBool::new(false));
+    let restart_video = Arc::new(AtomicBool::new(false));
     let active_video_child = Arc::new(Mutex::new(None));
     let active_audio_child = Arc::new(Mutex::new(None));
     let active_control_child = Arc::new(Mutex::new(None));
@@ -1006,6 +1053,8 @@ fn run_window(
                 Arc::clone(&disconnected),
                 Arc::clone(&active_video_child),
                 Arc::clone(&telemetry),
+                Arc::clone(&use_hevc),
+                Arc::clone(&restart_video),
             );
             (Some(tx), size)
         } else {
@@ -1056,6 +1105,9 @@ fn run_window(
             tracking_mouse: false,
             cursor_dirty: false,
             audio_muted,
+            use_hevc,
+            restart_video,
+            active_video_child: Arc::clone(&active_video_child),
             closing_for_disconnect: false,
             running: Arc::clone(&running),
         });
@@ -1091,6 +1143,9 @@ fn run_window(
             (client.bottom - client.top).max(1) as u32,
         )?;
         renderer.render_clear(tokens::BG_CANVAS, true)?;
+        if let Ok(_dxgi_mgr) = create_dxgi_device_manager(renderer.device()) {
+            println!("D3D11VA DXGI device manager inicializado.");
+        }
         state.renderer = Some(renderer);
         state.panel = OptionsPanel::create(hwnd).ok();
 

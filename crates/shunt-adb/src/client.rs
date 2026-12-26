@@ -171,15 +171,28 @@ impl AdbClient {
         height: u32,
         bitrate: u32,
     ) -> Result<Child, String> {
+        self.spawn_video_stream(serial, width, height, bitrate, "h264")
+    }
+
+    /// Streams raw Annex-B video from `shunt-server.jar --video <w> <h> <bitrate> 60 <codec>`.
+    /// Valid `codec` values: `"h264"` or `"hevc"` (Android falls back to H.264 if unavailable).
+    pub fn spawn_video_stream(
+        &self,
+        serial: &str,
+        width: u32,
+        height: u32,
+        bitrate: u32,
+        codec: &str,
+    ) -> Result<Child, String> {
         let cmd = format!(
-            "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server --video {width} {height} {bitrate} 60"
+            "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server --video {width} {height} {bitrate} 60 {codec}"
         );
         hidden_command(&self.adb_path)
             .args(["-s", serial, "exec-out", &cmd])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Error iniciando stream H.264: {e}"))
+            .map_err(|e| format!("Error iniciando stream {codec}: {e}"))
     }
 
     pub fn input_tap(&self, serial: &str, x: u32, y: u32) -> Result<(), String> {
