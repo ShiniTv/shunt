@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 import android.content.Context;
 import android.content.ContextWrapper;

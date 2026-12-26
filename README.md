@@ -34,7 +34,7 @@ El diseño prioriza el **95–100% de la pantalla** para tu teléfono: bordes fi
 | **Vídeo 1080p persistente** | Agente `MediaCodec` H.264 embebido (`low-latency = 1`, cero B-frames, sin el corte de 180 s de `screenrecord`), decodificado con **Windows Media Foundation** y presentado en **Direct3D 11 / DXGI `FLIP_DISCARD`**. |
 | **Nitidez real** | Shader HLSL `NV12 → RGB` (BT.709) con *supersampling* **RGSS** en ventanas compactas y recorte exacto de *padding* de macrobloques (cero franjas verdes). |
 | **Audio interno en vivo** | Captura interna `REMOTE_SUBMIX` en Android 12+ (`48 kHz` estéreo 16-bit PCM) reproducida directamente en Windows vía **WASAPI** (`Ctrl+U` para silenciar). |
-| **Control táctil 1:1** | Socket persistente `localabstract:veloz_ctrl` → `127.0.0.1:27183` (`TCP_NODELAY`) con arrastre continuo (`ACTION_DOWN` / `MOVE` / `UP`), scroll, teclado PC → móvil (`Ctrl+T` / `Ctrl+V`) y cursor circular anti-aliased en GPU. |
+| **Control táctil 1:1** | Socket persistente `localabstract:shunt_ctrl` → `127.0.0.1:27183` (`TCP_NODELAY`) con arrastre continuo (`ACTION_DOWN` / `MOVE` / `UP`), scroll, teclado PC → móvil (`Ctrl+T` / `Ctrl+V`) y cursor circular anti-aliased en GPU. |
 | **Conexión sin terminal** | Auto-conexión por **mDNS** y puerto fijo **`:5555`**, ventana visual con **código QR** o **Código / IP**, auto-despertar (`KEYCODE_WAKEUP`) y retorno automático si se pierde la señal. |
 | **Pantalla física apagada** | **`Ctrl+S`** (`Luz móvil`) apaga el panel OLED/LCD del teléfono manteniendo Android despierto y controlable desde tu laptop, restaurándolo automáticamente al cerrar. |
 | **Productividad diaria** | Panel **`Ctrl+K`** arrastrable (*Vista · Control · Apps · Hub*), **`Fijar encima` (`Ctrl+O`)**, capturas PNG sin pérdida (**`Ctrl+Shift+S`** → `Imágenes\Shunt\`), y **Drag & Drop** de archivos (`/sdcard/Download/`) y `.apk` (`adb install -r`). |
@@ -71,7 +71,7 @@ shunt/
 │   └── shunt-logo.jpg       # Identidad visual de Shunt
 ├── android-server/          # Agente DEX ultraligero (~10 KB, embebido en shunt.exe)
 │   ├── build.ps1            # Compilación reproducible (javac + d8)
-│   └── src/com/veloz/       # VideoCapture, AudioCapture, ControlServer, DisplayPower
+│   └── src/com/shunt/       # VideoCapture, AudioCapture, ControlServer, DisplayPower
 └── crates/
     ├── shunt-core/          # Traits (DeviceBackend), config, telemetría y tokens Linear
     ├── shunt-adb/           # Cliente ADB silencioso (CREATE_NO_WINDOW), mDNS y :5555

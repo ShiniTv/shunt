@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 /**
  * Binary framing constants matching `crates/veloz-net/src/lib.rs` (14-byte header).

@@ -1,10 +1,10 @@
-# Veloz Android Server (`veloz-server.jar`) — Fase 2
+# Veloz Android Server (`shunt-server.jar`) — Fase 2
 
-Agente DEX ultraligero (~60–100 KB) desplegado en `/data/local/tmp/veloz-server.jar` y ejecutado bajo UID `shell` (2000) mediante `app_process`:
+Agente DEX ultraligero (~60–100 KB) desplegado en `/data/local/tmp/shunt-server.jar` y ejecutado bajo UID `shell` (2000) mediante `app_process`:
 
 ```text
-adb push veloz-server.jar /data/local/tmp/veloz-server.jar
-adb shell CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server
+adb push shunt-server.jar /data/local/tmp/shunt-server.jar
+adb shell CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server
 ```
 
 ## Capacidades (sin *root* en Android 11/12+)

@@ -1,5 +1,5 @@
-//! Ultra-low-latency persistent binary control client talking to `veloz-server.jar --control`
-//! over loopback (`127.0.0.1:27183`) tunneled through ADB (`localabstract:veloz_ctrl`).
+//! Ultra-low-latency persistent binary control client talking to `shunt-server.jar --control`
+//! over loopback (`127.0.0.1:27183`) tunneled through ADB (`localabstract:shunt_ctrl`).
 
 use std::io::Write;
 use std::net::TcpStream;
@@ -35,7 +35,7 @@ impl ControlClient {
         }
     }
 
-    /// Starts `veloz-server.jar --control`, forwards `127.0.0.1:27183`, and connects with `TCP_NODELAY`.
+    /// Starts `shunt-server.jar --control`, forwards `127.0.0.1:27183`, and connects with `TCP_NODELAY`.
     pub fn start(
         adb: AdbClient,
         serial: String,
@@ -57,7 +57,7 @@ impl ControlClient {
                 *slot = Some(child);
             }
 
-            // Wait briefly for LocalServerSocket("veloz_ctrl") to bind, then connect over loopback.
+            // Wait briefly for LocalServerSocket("shunt_ctrl") to bind, then connect over loopback.
             let addr = format!("127.0.0.1:{CONTROL_LOCAL_PORT}");
             for _ in 0..16 {
                 thread::sleep(Duration::from_millis(120));

@@ -162,7 +162,7 @@ impl AdbClient {
         Ok(parse_is_landscape(&output))
     }
 
-    /// Starts streaming persistent Annex-B H.264 from `veloz-server.jar --video` (MediaCodec).
+    /// Starts streaming persistent Annex-B H.264 from `shunt-server.jar --video` (MediaCodec).
     /// Eliminates Android `screenrecord`'s 180-second hard cutoff.
     pub fn spawn_h264_stream(
         &self,
@@ -172,7 +172,7 @@ impl AdbClient {
         bitrate: u32,
     ) -> Result<Child, String> {
         let cmd = format!(
-            "CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server --video {width} {height} {bitrate} 60"
+            "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server --video {width} {height} {bitrate} 60"
         );
         hidden_command(&self.adb_path)
             .args(["-s", serial, "exec-out", &cmd])
@@ -262,9 +262,9 @@ impl AdbClient {
             .map(|_| ())
     }
 
-    /// Pushes `veloz-server.jar` to `/data/local/tmp/veloz-server.jar` on the device.
+    /// Pushes `shunt-server.jar` to `/data/local/tmp/shunt-server.jar` on the device.
     pub fn push_server(&self, serial: &str, local_jar: &str) -> Result<(), String> {
-        self.run(&["-s", serial, "push", local_jar, "/data/local/tmp/veloz-server.jar"])
+        self.run(&["-s", serial, "push", local_jar, "/data/local/tmp/shunt-server.jar"])
             .map(|_| ())
     }
 
@@ -294,19 +294,19 @@ impl AdbClient {
     pub fn set_screen_power(&self, serial: &str, on: bool) -> Result<(), String> {
         let mode = if on { "--screen-on" } else { "--screen-off" };
         let cmd = format!(
-            "CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server {mode}"
+            "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server {mode}"
         );
         self.run(&["-s", serial, "shell", &cmd]).map(|_| ())
     }
 
-    /// Streams raw 48 kHz stereo 16-bit PCM internal audio from `veloz-server.jar --audio-pcm`.
+    /// Streams raw 48 kHz stereo 16-bit PCM internal audio from `shunt-server.jar --audio-pcm`.
     pub fn spawn_audio_pcm_stream(&self, serial: &str) -> Result<Child, String> {
         hidden_command(&self.adb_path)
             .args([
                 "-s",
                 serial,
                 "exec-out",
-                "CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server --audio-pcm",
+                "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server --audio-pcm",
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -314,10 +314,10 @@ impl AdbClient {
             .map_err(|e| format!("Error iniciando stream de audio: {e}"))
     }
 
-    /// Sets up `adb forward tcp:<local_port> localabstract:veloz_ctrl` strictly on loopback.
+    /// Sets up `adb forward tcp:<local_port> localabstract:shunt_ctrl` strictly on loopback.
     pub fn forward_control_socket(&self, serial: &str, local_port: u16) -> Result<(), String> {
         let local = format!("tcp:{local_port}");
-        self.run(&["-s", serial, "forward", &local, "localabstract:veloz_ctrl"])
+        self.run(&["-s", serial, "forward", &local, "localabstract:shunt_ctrl"])
             .map(|_| ())
     }
 
@@ -334,7 +334,7 @@ impl AdbClient {
                 "-s",
                 serial,
                 "shell",
-                "CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server --control",
+                "CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server --control",
             ])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

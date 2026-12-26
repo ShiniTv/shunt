@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 import android.os.Looper;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Lightweight Android-side agent for Veloz Fase 2.
  * Executed via:
- *   CLASSPATH=/data/local/tmp/veloz-server.jar app_process / com.veloz.Server [mode]
+ *   CLASSPATH=/data/local/tmp/shunt-server.jar app_process / com.shunt.Server [mode]
  *
  * Modes:
  *   --screen-off   Turns off the physical display panel while keeping mirroring/control active.
@@ -18,7 +18,7 @@ public final class Server {
 
     public static void main(String[] args) {
         if (args.length == 0) {
-            System.err.println("Veloz Server v0.2 — Modes: --screen-off | --screen-on | --audio-pcm");
+            System.err.println("Shunt Server v0.2 — Modes: --screen-off | --screen-on | --audio-pcm");
             System.exit(1);
         }
 

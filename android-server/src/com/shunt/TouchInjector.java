@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 import android.hardware.input.InputManager;
 import android.os.SystemClock;

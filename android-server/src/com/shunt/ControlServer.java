@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 import android.hardware.input.InputManager;
 import android.net.LocalServerSocket;
@@ -17,8 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Persistent zero-overhead control server listening on abstract Unix domain socket `veloz_ctrl`.
- * Bridged strictly to `127.0.0.1` on Windows via `adb forward tcp:<port> localabstract:veloz_ctrl`
+ * Persistent zero-overhead control server listening on abstract Unix domain socket `shunt_ctrl`.
+ * Bridged strictly to `127.0.0.1` on Windows via `adb forward tcp:<port> localabstract:shunt_ctrl`
  * (zero unauthenticated ports on LAN / 0.0.0.0).
  *
  * Wire format (big-endian):
@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   - CMD_SCROLL (6): float x, float y, float hScroll, float vScroll
  */
 public final class ControlServer {
-    public static final String SOCKET_NAME = "veloz_ctrl";
+    public static final String SOCKET_NAME = "shunt_ctrl";
     public static final byte CMD_SCROLL = 6;
     private static final int INJECT_INPUT_EVENT_MODE_ASYNC = 0;
 

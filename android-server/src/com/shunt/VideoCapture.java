@@ -1,4 +1,4 @@
-package com.veloz;
+package com.shunt;
 
 import android.hardware.display.VirtualDisplay;
 import android.media.MediaCodec;
@@ -133,9 +133,9 @@ public final class VideoCapture {
             Method createDisplay = sc.getMethod("createDisplay", String.class, boolean.class);
             // Use secure=false first (required on many Android 12+ OEM builds under UID shell);
             // fall back to secure=true only if needed.
-            IBinder token = (IBinder) createDisplay.invoke(null, "veloz-video", false);
+            IBinder token = (IBinder) createDisplay.invoke(null, "shunt-video", false);
             if (token == null) {
-                token = (IBinder) createDisplay.invoke(null, "veloz-video", true);
+                token = (IBinder) createDisplay.invoke(null, "shunt-video", true);
             }
             if (token == null) {
                 return null;

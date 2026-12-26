@@ -1,4 +1,4 @@
-# Builds `android-server/dist/veloz-server.jar` (tiny DEX jar for Android `app_process`).
+# Builds `android-server/dist/shunt-server.jar` (tiny DEX jar for Android `app_process`).
 $ErrorActionPreference = "Stop"
 
 $jdk = (Get-ChildItem "C:\Program Files\Microsoft" -Directory -Filter "jdk-17*" | Select-Object -First 1 -ExpandProperty FullName)
@@ -27,9 +27,9 @@ Write-Output "Compiling $($sources.Count) Java sources..."
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 
 $classFiles = Get-ChildItem -Path $classes -Recurse -Filter "*.class" | Select-Object -ExpandProperty FullName
-Write-Output "Dexing with d8 -> veloz-server.jar..."
-& $d8 --min-api 29 --lib $androidJar --output "$dist\veloz-server.jar" $classFiles
+Write-Output "Dexing with d8 -> shunt-server.jar..."
+& $d8 --min-api 29 --lib $androidJar --output "$dist\shunt-server.jar" $classFiles
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
-$sizeKb = [Math]::Round((Get-Item "$dist\veloz-server.jar").Length / 1KB, 1)
-Write-Output "Built $dist\veloz-server.jar ($sizeKb KB)"
+$sizeKb = [Math]::Round((Get-Item "$dist\shunt-server.jar").Length / 1KB, 1)
+Write-Output "Built $dist\shunt-server.jar ($sizeKb KB)"

@@ -211,13 +211,13 @@ fn print_adb_devices() {
 }
 
 const EMBEDDED_SERVER_JAR: &[u8] =
-    include_bytes!("../../../android-server/dist/veloz-server.jar");
+    include_bytes!("../../../android-server/dist/shunt-server.jar");
 
 fn find_server_jar() -> Option<std::path::PathBuf> {
     // Prefer writing the embedded jar to %LOCALAPPDATA%\Shunt so the .exe is 100% standalone.
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
         let dir = std::path::PathBuf::from(local).join("Shunt");
-        let target = dir.join("veloz-server.jar");
+        let target = dir.join("shunt-server.jar");
         let needs_write = match std::fs::read(&target) {
             Ok(existing) => existing != EMBEDDED_SERVER_JAR,
             Err(_) => true,
@@ -232,7 +232,7 @@ fn find_server_jar() -> Option<std::path::PathBuf> {
         }
     }
 
-    let relative = std::path::Path::new("android-server").join("dist").join("veloz-server.jar");
+    let relative = std::path::Path::new("android-server").join("dist").join("shunt-server.jar");
     if relative.is_file() {
         return Some(relative);
     }
@@ -307,7 +307,7 @@ fn resolve_target_device(connect_addr: Option<&str>) -> Option<(AdbClient, Strin
     let _ = client.wake_if_asleep(&device.serial);
 
     let size = client.screen_size(&device.serial).unwrap_or((1080, 2460));
-    // Auto-deploy veloz-server.jar regardless of current working directory.
+    // Auto-deploy shunt-server.jar regardless of current working directory.
     if let Some(jar_path) = find_server_jar() {
         if let Some(jar_str) = jar_path.to_str() {
             let _ = client.push_server(&device.serial, jar_str);
