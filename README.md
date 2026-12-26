@@ -21,7 +21,7 @@
 
 ## ¿Qué es Shunt?
 
-**Shunt** es una aplicación de escritorio nativa para **Windows** construida en **Rust** que convierte tu teléfono **Android físico** en una ventana *frameless* de ultra-baja latencia sobre tu red local (Wi-Fi/LAN). Sin emuladores pesados, sin root, sin consola negra y con un binario único portable de **~600 KB**.
+**Shunt** es una aplicación de escritorio nativa para **Windows** construida en **Rust** que convierte tu teléfono **Android físico** en una ventana *frameless* de ultra-baja latencia sobre tu red local (Wi-Fi/LAN). Sin emuladores pesados, sin root, sin consola negra y con un binario único portable de **~700 KB**.
 
 El diseño prioriza el **95–100% de la pantalla** para tu teléfono: bordes finos al estilo **Linear**, cursor circular tipo **DevTools**, auto-rotación en el mismo tamaño físico y un panel **`Ctrl+K`** arrastrable que solo aparece cuando lo necesitas.
 
@@ -37,7 +37,7 @@ El diseño prioriza el **95–100% de la pantalla** para tu teléfono: bordes fi
 | **Control táctil 1:1** | Socket persistente `localabstract:shunt_ctrl` → `127.0.0.1:27183` (`TCP_NODELAY`) con arrastre continuo (`ACTION_DOWN` / `MOVE` / `UP`), scroll, teclado PC → móvil (`Ctrl+T` / `Ctrl+V`) y cursor circular anti-aliased en GPU. |
 | **Conexión sin terminal** | Auto-conexión por **mDNS** y puerto fijo **`:5555`**, ventana visual con **código QR** o **Código / IP**, auto-despertar (`KEYCODE_WAKEUP`) y retorno automático si se pierde la señal. |
 | **Pantalla física apagada** | **`Ctrl+S`** (`Luz móvil`) apaga el panel OLED/LCD del teléfono manteniendo Android despierto y controlable desde tu laptop, restaurándolo automáticamente al cerrar. |
-| **Productividad diaria** | Panel **`Ctrl+K`** arrastrable (*Vista · Control · Apps · Hub*), **`Fijar encima` (`Ctrl+O`)**, capturas PNG sin pérdida (**`Ctrl+Shift+S`** → `Imágenes\Shunt\`), y **Drag & Drop** de archivos (`/sdcard/Download/`) y `.apk` (`adb install -r`). |
+| **Productividad diaria** | Panel **`Ctrl+K`** arrastrable (*Vista · Control · Apps · Hub*) con **telemetría en vivo** (`FPS · Mbps · ms · batería %`), selector **`Códec: H.264 / HEVC`**, **`Fijar encima` (`Ctrl+O`)**, capturas PNG sin pérdida (**`Ctrl+Shift+S`** → `Imágenes\Shunt\`), y **Drag & Drop** de archivos (`/sdcard/Download/`) y `.apk` (`adb install -r`). |
 
 ---
 
@@ -68,8 +68,11 @@ flowchart LR
 ```text
 shunt/
 ├── assets/
-│   └── shunt-logo.jpg       # Identidad visual de Shunt
-├── android-server/          # Agente DEX ultraligero (~10 KB, embebido en shunt.exe)
+│   ├── shunt-logo.jpg       # Identidad visual de Shunt
+│   └── shunt.ico            # Icono incrustado en shunt.exe (vía build.rs)
+├── scripts/
+│   └── build-release.ps1    # Empaquetado reproducible -> dist/Shunt-windows-x64.zip
+├── android-server/          # Agente DEX ultraligero (~10.8 KB, embebido en shunt.exe)
 │   ├── build.ps1            # Compilación reproducible (javac + d8)
 │   └── src/com/shunt/       # VideoCapture, AudioCapture, ControlServer, DisplayPower
 └── crates/
@@ -143,6 +146,9 @@ cargo test
 
 # 3. Compilar ejecutable portable optimizado (target\release\shunt.exe)
 cargo build --release -p shunt-app
+
+# 4. (Opcional) Generar carpeta portable + ZIP en dist\Shunt-windows-x64.zip
+powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
 
 ---
@@ -150,6 +156,7 @@ cargo build --release -p shunt-app
 ## 🛡 Seguridad y privacidad
 
 - **Cero puertos abiertos en LAN:** el canal de control se enlaza exclusivamente en `127.0.0.1:27183` mediante `adb forward`.
+- **Conciencia de red (`NetworkTrust`):** la auto-conexión inalámbrica (mDNS / `:5555`) solo se activa en perfiles de Windows **Privados** / **Dominio**; se bloquea automáticamente en redes **Públicas** o desconocidas.
 - **Cero telemetría:** Shunt no envía datos, capturas, audio ni portapapeles a ningún servidor externo.
 - **Portapapeles opt-in:** se envía al móvil solo cuando pulsas **`Ctrl+V`** explícitamente.
 
