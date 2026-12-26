@@ -4,7 +4,7 @@ pub mod annexb;
 pub mod mf_h264;
 
 pub use annexb::{AnnexBSplitter, nal_unit_type};
-pub use mf_h264::{MfH264Decoder, Nv12Frame};
+pub use mf_h264::{MfH264Decoder, Nv12Frame, create_dxgi_device_manager};
 
 use shunt_core::{BackendError, VideoCodec, VideoPacket};
 

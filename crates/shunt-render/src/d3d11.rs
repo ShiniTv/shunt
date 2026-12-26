@@ -296,6 +296,11 @@ impl D3d11Renderer {
         (self.width, self.height)
     }
 
+    /// Exposes the underlying Direct3D 11 device for Media Foundation D3D11VA binding.
+    pub fn device(&self) -> &ID3D11Device {
+        &self.device
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
         let width = width.max(1);
         let height = height.max(1);
