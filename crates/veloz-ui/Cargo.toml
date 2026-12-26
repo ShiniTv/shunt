@@ -1,0 +1,8 @@
+[package]
+name = "veloz-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veloz-core.workspace = true

@@ -1,0 +1,53 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/veloz-core",
+    "crates/veloz-adb",
+    "crates/veloz-net",
+    "crates/veloz-decode",
+    "crates/veloz-render",
+    "crates/veloz-input",
+    "crates/veloz-ui",
+    "crates/veloz-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+veloz-core = { path = "crates/veloz-core" }
+veloz-adb = { path = "crates/veloz-adb" }
+veloz-decode = { path = "crates/veloz-decode" }
+veloz-render = { path = "crates/veloz-render" }
+veloz-input = { path = "crates/veloz-input" }
+veloz-ui = { path = "crates/veloz-ui" }
+qrcode = { version = "0.15", default-features = false }
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Variant",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

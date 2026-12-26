@@ -1,0 +1,7 @@
+/target
+/target-probe
+/android-server/build
+*.class
+*.pdb
+*.log
+.env
